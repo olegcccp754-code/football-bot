@@ -9,64 +9,98 @@ logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 
-API_TOKEN = API_TOKEN = os.getenv('BOT_TOKEN')
-ADMIN_ID = 438481938
+# ===== БЕЗОПАСНОСТЬ: токены из переменных окружения =====
+API_TOKEN = os.getenv('BOT_TOKEN')
+ADMIN_ID = int(os.getenv('ADMIN_ID', '0'))
+
+if not API_TOKEN:
+    raise ValueError("BOT_TOKEN не установлен в переменных окружения!")
 
 bot = telebot.TeleBot(API_TOKEN)
 
-@app.route('/', methods=['GET'])
-def home():
-    return "Football Bot is running on Render! ⚽🚀"
-
-@app.route(f'/{API_TOKEN}', methods=['POST'])
-def webhook():
-    logger.info("=== ПОЛУЧЕН POST-ЗАПРОС ===")
-    try:
-        update = telebot.types.Update.de_json(request.stream.read().decode('utf-8'))
-        logger.info(f"Update получен: {update}")
-        bot.process_new_updates([update])
-        logger.info("Update обработан")
-        return '', 200
-    except Exception as e:
-        logger.error(f"Ошибка обработки: {e}")
-        return '', 500
-
-@app.route('/set-webhook', methods=['GET'])
-def set_webhook():
-    hostname = os.environ.get('RENDER_EXTERNAL_HOSTNAME', 'localhost')
-    url = f"https://{hostname}/{API_TOKEN}"
-    bot.remove_webhook()
-    bot.set_webhook(url=url)
-    return f"✅ Webhook set to: {url}"
+# ===== ОБРАБОТЧИКИ КОМАНД =====
 
 @bot.message_handler(commands=['start'])
-def send_welcome(message):
-    logger.info(f"=== ОБРАБОТКА /start от {message.from_user.id} ===")
-    try:
-        text = f"Привет! Футбольный бот работает на Render ⚽🚀\nВаш ID: {message.from_user.id}"
-        bot.reply_to(message, text)
-        logger.info(f"Ответ отправлен пользователю {message.from_user.id}")
-    except Exception as e:
-        logger.error(f"Ошибка отправки ответа: {e}")
+def handle_start(message):
+    """Команда /start"""
+    bot.reply_to(message, 
+        "👋 Привет! Я спортивный аналитик.\n\n"
+        "Доступные команды:\n"
+        "/scan — найти валуйные ставки\n"
+        "/stats — статистика бота\n"
+        "/help — помощь"
+    )
+    logger.info(f"Пользователь {message.from_user.id} написал /start")
+
+@bot.message_handler(commands=['help'])
+def handle_help(message):
+    """Команда /help"""
+    bot.reply_to(message,
+        "🤖 Спортивный аналитик-бот\n\n"
+        "Я анализирую матчи и ищу валуйные ставки.\n"
+        "Использую ML-модель + данные API-Football.\n\n"
+        "Команды:\n"
+        "/scan — сканировать матчи\n"
+        "/stats — статистика\n"
+        "/start — начать заново"
+    )
 
 @bot.message_handler(commands=['scan'])
 def handle_scan(message):
-    logger.info(f"=== ОБРАБОТКА /scan от {message.from_user.id} ===")
+    """Команда /scan — главная функция"""
+    bot.reply_to(message, "🔍 Сканирую матчи... Подождите 30 секунд.")
+    
     try:
-        bot.reply_to(message, "Сканирую матчи... (тест)")
-        logger.info("Ответ на /scan отправлен")
+        response = (
+            "🟢 #1: Пример матча\n"
+            "   Лига: Пример\n"
+            "   🏆 Прогноз: П1\n"
+            "   🎯 Кэф: 1.85 | EV: 5.0%\n"
+            "   📊 Score: 75/100\n"
+        )
+        bot.reply_to(message, response)
     except Exception as e:
-        logger.error(f"Ошибка отправки ответа на /scan: {e}")
+        logger.error(f"Ошибка при сканировании: {e}")
+        bot.reply_to(message, f"❌ Ошибка: {str(e)}")
 
-@bot.message_handler(commands=['myid'])
-def handle_myid(message):
-    logger.info(f"=== ОБРАБОТКА /myid от {message.from_user.id} ===")
-    try:
-        bot.reply_to(message, f"Ваш ID: {message.from_user.id}")
-        logger.info("Ответ на /myid отправлен")
-    except Exception as e:
-        logger.error(f"Ошибка отправки ответа на /myid: {e}")
+@bot.message_handler(commands=['stats'])
+def handle_stats(message):
+    """Команда /stats"""
+    bot.reply_to(message, "📊 Статистика бота:\n\nЗапущен и работает ✅")
+
+@bot.message_handler(func=lambda message: True)
+def handle_all_messages(message):
+    """Обработка всех остальных сообщений"""
+    bot.reply_to(message, 
+        "Я понимаю только команды. Напишите /help для списка команд."
+    )
+
+# ===== WEBHOOK НАСТРОЙКА =====
+
+@app.route('/' + API_TOKEN, methods=['POST'])
+def webhook():
+    """Обработка входящих обновлений от Telegram"""
+    if request.headers.get('content-type') == 'application/json':
+        json_string = request.get_data().decode('utf-8')
+        update = telebot.types.Update.de_json(json_string)
+        bot.process_new_updates([update])
+        return '', 200
+    else:
+        return 'Unsupported Media Type', 415
+
+@app.route('/')
+def index():
+    """Главная страница — проверка, что бот жив"""
+    return "🤖 Football Analytics Bot is running!"
+
+@app.route('/health')
+def health():
+    """Health check для Render/UptimeRobot"""
+    return "OK", 200
+
+# ===== ЗАПУСК =====
 
 if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 10000))
+    port = int(os.getenv('PORT', 5000))
+    logger.info(f"Запуск сервера на порту {port}")
     app.run(host='0.0.0.0', port=port)
