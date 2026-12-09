@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 
-API_TOKEN = '9135436501:AAHpM-DNTM0Xms5y7V6Et1ONcSewJpFiJdo'
+API_TOKEN = 9135436501:AAFIZw_-4YKb_I2kSSXG984Cqt7Ai0M-0oA
 ADMIN_ID = 438481938
 
 bot = telebot.TeleBot(API_TOKEN)
