@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 app = Flask(__name__)
 
 # ===== БЕЗОПАСНОСТЬ: токены из переменных окружения =====
-ADMIN_ID = int(os.getenv('ADMIN_ID', '0'))
+API_TOKEN = os.getenv('BOT_TOKEN')  # ← ЭТА СТРОКА БЫЛА ПОТЕРЯНА!
 ADMIN_ID = int(os.getenv('ADMIN_ID', '0'))
 
 if not API_TOKEN:
